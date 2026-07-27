@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/stats", tags=["Systems"])
 )
 def get_systems(
     country: Countries = Path(..., description="Country filter"),
-    request: SystemsRequest = None,
+    request: SystemsRequest | None = None,
     db: Session = Depends(get_db),
 ):
     """Get system data filtered by country, systems, status, and date range."""
@@ -49,7 +49,7 @@ def get_systems(
     summary="Get total system data",
 )
 def get_total_systems(
-    request: TotalSystemsRequest = None,
+    request: TotalSystemsRequest | None = None,
     db: Session = Depends(get_db),
 ):
     """Get total system data with optional filters."""

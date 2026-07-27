@@ -6,18 +6,32 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
+from app.database import Base, get_db, settings
 from main import app
 
 # Test database URL (in-memory SQLite for faster tests)
 TEST_DATABASE_URL = "sqlite:///:memory:"
 
+# The app's startup hook creates tables and seeds from the live scraper against
+# the configured Postgres. Tests run against in-memory SQLite with no network,
+# so both side effects are disabled for the whole session.
+settings.auto_import_on_startup = False
+settings.enable_scheduler = False
+
 
 @pytest.fixture(scope="function")
 def db_session():
     """Create a test database session."""
-    engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
+    # StaticPool keeps every connection pointed at the same in-memory database.
+    # Without it each new connection gets a fresh, empty one - and TestClient
+    # serves requests on another thread, so the tables would appear missing.
+    engine = create_engine(
+        TEST_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

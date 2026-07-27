@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/stats", tags=["Equipments"])
 )
 def get_equipments(
     country: Countries = Path(..., description="Country filter"),
-    request: EquipmentsRequest = None,
+    request: EquipmentsRequest | None = None,
     db: Session = Depends(get_db),
 ):
     """Get equipment data filtered by country, types, and date range."""
@@ -48,7 +48,7 @@ def get_equipments(
     summary="Get total equipment data",
 )
 def get_total_equipments(
-    request: TotalEquipmentsRequest = None,
+    request: TotalEquipmentsRequest | None = None,
     db: Session = Depends(get_db),
 ):
     """Get total equipment data with optional filters."""

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.enums import Countries, EquipmentType, Status
 
@@ -45,8 +45,7 @@ class EquipmentResponse(BaseModel):
     total: int
     date: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AllEquipmentResponse(BaseModel):
@@ -59,8 +58,7 @@ class AllEquipmentResponse(BaseModel):
     damaged: int
     total: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SystemResponse(BaseModel):
@@ -72,8 +70,7 @@ class SystemResponse(BaseModel):
     url: str
     date: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AllSystemResponse(BaseModel):
@@ -86,5 +83,4 @@ class AllSystemResponse(BaseModel):
     damaged: int
     total: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

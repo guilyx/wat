@@ -6,8 +6,14 @@ from sqlalchemy.orm import Session
 
 
 def get_dialect_name(db: Session) -> str:
-    """Get the database dialect name."""
-    return db.bind.dialect.name if hasattr(db, "bind") else "postgresql"
+    """
+    Get the database dialect name.
+
+    A Session always has a ``bind`` attribute, so the previous ``hasattr`` guard
+    never fired; it is the bind itself that can be None.
+    """
+    bind = db.bind
+    return bind.dialect.name if bind is not None else "postgresql"
 
 
 def upsert_equipment(db: Session, equipment_data: dict, model_class):

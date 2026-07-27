@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     postgres_db: str = "wartrack"
     database_url: str | None = None
 
+    # Startup side effects. Both are wanted in a real deployment and unwanted
+    # under test, where they would reach for a database that is not there.
+    auto_import_on_startup: bool = True
+    enable_scheduler: bool = True
+
     class Config:
         env_file = ".env"
         case_sensitive = False

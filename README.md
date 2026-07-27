@@ -103,21 +103,51 @@ The hooks will automatically run on `git commit` and check:
 python scripts/run_migrations.py
 ```
 
-### Importing historical data
+### Importing data
 
-To import all historical data from Oryx (first-time setup):
+To populate the database on first-time setup:
 
 ```bash
 python scripts/import_historical_data.py
 ```
 
 This script will:
-- Import all available historical equipment data
-- Import all equipment totals
-- Import all available historical system data
-- Import all system totals
+- Import equipment data by category, and equipment totals
+- Import individual system losses, and system totals
 
-**Note**: Regular imports (via API or scheduled) only import new dates that don't exist in the database. Use the historical import script for initial data population.
+**Note**: Regular imports (via API or scheduled) only import dates that don't
+already exist in the database. The script above ignores existing dates and
+re-imports everything.
+
+> **On "historical" data:** Oryx publishes a *current snapshot*, not a
+> time series — it lists losses documented to date, with no per-loss date. The
+> scraper therefore stamps everything it finds with the date it ran, so this
+> script imports one day (today), not the full history. The time series is built
+> up by letting the scheduled daily import run over time.
+>
+> For an actual backfill of daily figures going back to 2022-02-24, the source is
+> the separate [gsheets-scraper](https://github.com/WAT-Suite/gsheets-scraper),
+> which reads a maintained spreadsheet of daily totals. It is not yet wired into
+> this API.
+
+## Data model
+
+Oryx nests losses as `country -> category -> model -> entry`, e.g.
+`Russia -> Tanks -> T-62M -> (1, destroyed)`. The two middle levels map onto the
+two halves of this API:
+
+| Table | Level | Example | Grain |
+| --- | --- | --- | --- |
+| `equipment` | category | `Tanks` | one row per country/category/date |
+| `all_equipment` | category | `Tanks` | one row per country/category |
+| `system` | model | `T-62M` | one row per documented loss, with evidence URL |
+| `all_system` | model | `T-62M` | one row per country/model |
+
+The `EquipmentType` enum lists categories, so equipment endpoints filter on
+`"Tanks"`; the systems endpoints filter on model names like `"T-62M"`.
+
+`system.origin` (country of origin) is not published by Oryx and is stored
+empty.
 
 ### Running the server locally (without Docker)
 

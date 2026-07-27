@@ -52,10 +52,13 @@ def test_get_systems_filtered_by_system(client, db_session, sample_system_data):
 @pytest.mark.unit
 def test_get_systems_filtered_by_status(client, db_session, sample_system_data):
     """Test getting systems filtered by status."""
-    # Create test data with different statuses
+    # Create test data with different statuses. Each documented loss has its own
+    # evidence URL, which is what makes the two rows distinct under the
+    # (country, system, url, date) unique constraint.
     destroyed_data = sample_system_data.copy()
     captured_data = sample_system_data.copy()
     captured_data["status"] = "captured"
+    captured_data["url"] = "https://example.com/captured"
 
     db_session.add(System(**destroyed_data))
     db_session.add(System(**captured_data))
