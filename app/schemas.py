@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.enums import Countries, EquipmentType, Status
+from app.enums import Countries, DailyLossMetric, EquipmentType, Status
 
 
 class EquipmentsRequest(BaseModel):
@@ -84,3 +84,36 @@ class AllSystemResponse(BaseModel):
     total: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DailyLossesRequest(BaseModel):
+    metrics: list[DailyLossMetric] | None = None
+    date: list[str] | None = Field(
+        None,
+        min_length=2,
+        max_length=2,
+        description="First item is start date, second is end date (YYYY-MM-DD)",
+    )
+
+
+class DailyLossResponse(BaseModel):
+    id: int
+    country: str
+    date: str
+    metric: str
+    value: float
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DailyLossPoint(BaseModel):
+    date: str
+    value: float
+
+
+class DailyLossSeries(BaseModel):
+    """One metric's values over time, ready to plot without regrouping."""
+
+    country: str
+    metric: str
+    points: list[DailyLossPoint]

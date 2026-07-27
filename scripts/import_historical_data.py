@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.database import SessionLocal
+from app.services.daily_losses_service import DailyLossesService
 from app.services.equipments_service import EquipmentsService
 from app.services.systems_service import SystemsService
 
@@ -27,20 +28,26 @@ def import_historical_data():
         systems_service = SystemsService(db)
 
         # Import all equipment data (import_all=True)
-        print("\n[1/4] Importing historical equipment data...")
+        print("\n[1/5] Importing historical equipment data...")
         equipments_service.import_equipments(import_all=True)
 
         # Import all equipment totals
-        print("\n[2/4] Importing historical equipment totals...")
+        print("\n[2/5] Importing historical equipment totals...")
         equipments_service.import_all_equipments()
 
         # Import all system data (import_all=True)
-        print("\n[3/4] Importing historical system data...")
+        print("\n[3/5] Importing historical system data...")
         systems_service.import_systems(import_all=True)
 
         # Import all system totals
-        print("\n[4/4] Importing historical system totals...")
+        print("\n[4/5] Importing historical system totals...")
         systems_service.import_all_systems()
+
+        # Import the daily historical series from the Google Sheet. This is the
+        # only real time series: Oryx publishes a dateless snapshot, so the
+        # steps above only ever cover the day they run.
+        print("\n[5/5] Importing the daily historical series...")
+        DailyLossesService(db).import_daily_losses(import_all=True)
 
         print("\n" + "=" * 60)
         print("✓ Historical data import completed successfully!")

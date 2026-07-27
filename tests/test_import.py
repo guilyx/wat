@@ -9,10 +9,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app.models import AllEquipment, AllSystem, Equipment, System
+from app.models import AllEquipment, AllSystem, DailyLoss, Equipment, System
 
 EQUIPMENTS_SCRAPER = "app.services.equipments_service.OryxScraper"
 SYSTEMS_SCRAPER = "app.services.systems_service.OryxScraper"
+DAILY_LOSSES_SCRAPER = "app.services.daily_losses_service.GSheetsScraper"
 
 
 def scraper_returning(**results):
@@ -151,7 +152,7 @@ def test_import_all_systems(client, db_session):
 
 @pytest.mark.unit
 def test_import_all(client, db_session):
-    """The combined import covers both halves of the dataset."""
+    """The combined import covers equipment, systems and the daily series."""
     equipments = scraper_returning(
         scrape_equipments=[
             {
@@ -181,7 +182,17 @@ def test_import_all(client, db_session):
         scrape_all_systems=[],
     )
 
-    with patch(EQUIPMENTS_SCRAPER, equipments), patch(SYSTEMS_SCRAPER, systems):
+    daily = scraper_returning(
+        scrape_daily_losses=[
+            {"country": "russia", "date": "2023-01-02", "metric": "total", "value": 4},
+        ]
+    )
+
+    with (
+        patch(EQUIPMENTS_SCRAPER, equipments),
+        patch(SYSTEMS_SCRAPER, systems),
+        patch(DAILY_LOSSES_SCRAPER, daily),
+    ):
         response = client.post("/api/import/all")
 
     assert response.status_code == 200
@@ -189,6 +200,7 @@ def test_import_all(client, db_session):
 
     assert db_session.query(Equipment).count() == 1
     assert db_session.query(System).count() == 1
+    assert db_session.query(DailyLoss).count() == 1
 
 
 @pytest.mark.unit

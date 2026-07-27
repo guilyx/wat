@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, UniqueConstraint
+from sqlalchemy import Column, Float, Integer, String, UniqueConstraint
 
 from app.database import Base
 
@@ -67,3 +67,25 @@ class AllSystem(Base):
     total = Column(Integer, nullable=False)
 
     __table_args__ = (UniqueConstraint("country", "system", name="uq_all_system_country_system"),)
+
+
+class DailyLoss(Base):
+    """
+    One metric, for one country, on one day.
+
+    Long format rather than a column per metric: the sheet has ~50 columns and
+    grows, and a time series keyed (country, date, metric) is what charting
+    actually wants.
+    """
+
+    __tablename__ = "daily_loss"
+
+    id = Column(Integer, primary_key=True, index=True)
+    country = Column(String, nullable=False, index=True)
+    date = Column(String, nullable=False, index=True)
+    metric = Column(String, nullable=False, index=True)
+    value = Column(Float, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("country", "date", "metric", name="uq_daily_loss_country_date_metric"),
+    )

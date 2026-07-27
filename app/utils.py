@@ -151,3 +151,34 @@ def upsert_system(db: Session, system_data: dict, model_class):
                 setattr(existing, key, value)
         else:
             db.add(model_class(**system_data))
+
+
+def upsert_daily_loss(db: Session, daily_loss_data: dict, model_class):
+    """Upsert a daily loss row (works with both PostgreSQL and SQLite)."""
+    dialect = get_dialect_name(db)
+
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+
+        stmt = insert(model_class).values(**daily_loss_data)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["country", "date", "metric"],
+            set_={"value": stmt.excluded.value},
+        )
+        db.execute(stmt)
+    else:
+        # SQLite fallback
+        existing = (
+            db.query(model_class)
+            .filter(
+                model_class.country == daily_loss_data["country"],
+                model_class.date == daily_loss_data["date"],
+                model_class.metric == daily_loss_data["metric"],
+            )
+            .first()
+        )
+
+        if existing:
+            existing.value = daily_loss_data["value"]
+        else:
+            db.add(model_class(**daily_loss_data))

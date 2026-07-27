@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.daily_losses_service import DailyLossesService
 from app.services.equipments_service import EquipmentsService
 from app.services.systems_service import SystemsService
 
@@ -74,6 +75,7 @@ def import_all(
         equipments_service.import_all_equipments()
         systems_service.import_systems(import_all=False)
         systems_service.import_all_systems()
+        DailyLossesService(db).import_daily_losses(import_all=False)
 
         return {"message": "All data imported successfully"}
     except Exception as e:
@@ -94,7 +96,25 @@ def import_historical(
         equipments_service.import_all_equipments()
         systems_service.import_systems(import_all=True)
         systems_service.import_all_systems()
+        DailyLossesService(db).import_daily_losses(import_all=True)
 
         return {"message": "All historical data imported successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Import failed: {str(e)}")
+
+
+@router.post("/daily-losses", summary="Import the daily historical series")
+def import_daily_losses(
+    db: Session = Depends(get_db),
+):
+    """
+    Trigger import of the daily historical series from the Google Sheet.
+
+    Only imports dates the database does not already have. Use
+    ``/api/import/historical`` to re-import everything.
+    """
+    try:
+        DailyLossesService(db).import_daily_losses(import_all=False)
+        return {"message": "Daily loss data imported successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Import failed: {str(e)}")

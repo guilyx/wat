@@ -10,7 +10,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import Base, SessionLocal, engine, settings
-from app.routers import equipments, import_router, systems
+from app.routers import daily_losses, equipments, import_router, systems
+from app.services.daily_losses_service import DailyLossesService
 from app.services.equipments_service import EquipmentsService
 from app.services.systems_service import SystemsService
 
@@ -31,6 +32,7 @@ def import_all_data():
         equipments_service.import_all_equipments()
         systems_service.import_systems(import_all=False)
         systems_service.import_all_systems()
+        DailyLossesService(db).import_daily_losses(import_all=False)
         print("Scheduled import completed")
     except Exception as e:
         print(f"Error during scheduled import: {e}")
@@ -70,6 +72,8 @@ def bootstrap_database():
             print("Importing all historical system data...")
             systems_service.import_systems(import_all=True)
             systems_service.import_all_systems()
+            print("Importing the daily historical series...")
+            DailyLossesService(db).import_daily_losses(import_all=True)
             print("✓ Historical data import completed")
         except Exception as e:
             print(f"⚠ Warning: Failed to import historical data on startup: {e}")
@@ -130,6 +134,7 @@ app.add_middleware(
 # Include routers
 app.include_router(equipments.router)
 app.include_router(systems.router)
+app.include_router(daily_losses.router)
 app.include_router(import_router.router)
 
 

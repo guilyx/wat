@@ -1,12 +1,14 @@
 # War Assets Tracker API
 
-FastAPI-based API server for tracking war equipment and systems data, with automated data scraping from Oryx.
+FastAPI-based API server for tracking war equipment and systems data, with
+automated scraping from Oryx and from a maintained daily-losses spreadsheet.
 
 ## Features
 
 - FastAPI with async support
 - PostgreSQL database with SQL migrations
-- Automated data scraping from Oryx
+- Automated data scraping from Oryx (per-loss detail) and a maintained Google
+  Sheet (daily historical series back to 2022-02-24)
 - Scheduled daily imports (1 PM)
 - RESTful API endpoints matching the NestJS version
 - Docker Compose setup for easy development
@@ -65,7 +67,16 @@ Once the server is running, visit:
   - Query filters: `country` (string), `systems` (array)
 - `GET /api/stats/system-types` - Get system types
 
+### Daily losses (historical series)
+- `POST /api/stats/daily-losses/{country}` - Raw rows of the daily historical series
+  - Query filters: `metrics` (array), `date` (array with [start_date, end_date])
+  - `{country}` accepts `russia`, `ukraine`, or `all` (no country filter)
+- `POST /api/stats/daily-losses/{country}/series` - The same data, grouped into
+  one plot-ready series per country/metric
+- `GET /api/stats/daily-loss-metrics` - Get available metrics
+
 ### Import
+- `POST /api/import/daily-losses` - Manually trigger daily series import (new dates only)
 - `POST /api/import/equipments` - Manually trigger equipment import (new dates only)
 - `POST /api/import/all-equipments` - Manually trigger all equipment totals import
 - `POST /api/import/systems` - Manually trigger system import (new dates only)
@@ -114,6 +125,7 @@ python scripts/import_historical_data.py
 This script will:
 - Import equipment data by category, and equipment totals
 - Import individual system losses, and system totals
+- Import the full daily historical series from the Google Sheet
 
 **Note**: Regular imports (via API or scheduled) only import dates that don't
 already exist in the database. The script above ignores existing dates and
@@ -121,14 +133,16 @@ re-imports everything.
 
 > **On "historical" data:** Oryx publishes a *current snapshot*, not a
 > time series — it lists losses documented to date, with no per-loss date. The
-> scraper therefore stamps everything it finds with the date it ran, so this
-> script imports one day (today), not the full history. The time series is built
-> up by letting the scheduled daily import run over time.
+> scraper stamps everything it finds with the date it ran, so the equipment and
+> system tables only cover today; their history accumulates as the scheduled
+> daily import runs.
 >
-> For an actual backfill of daily figures going back to 2022-02-24, the source is
-> the separate [gsheets-scraper](https://github.com/WAT-Suite/gsheets-scraper),
-> which reads a maintained spreadsheet of daily totals. It is not yet wired into
-> this API.
+> The real backfill comes from
+> [gsheets-scraper](https://github.com/WAT-Suite/gsheets-scraper), which reads a
+> maintained spreadsheet of daily totals going back to 2022-02-24. It populates
+> the `daily_loss` table, served by the
+> [daily losses endpoints](#daily-losses-historical-series). Chart history
+> against those.
 
 ## Data model
 
@@ -142,12 +156,33 @@ two halves of this API:
 | `all_equipment` | category | `Tanks` | one row per country/category |
 | `system` | model | `T-62M` | one row per documented loss, with evidence URL |
 | `all_system` | model | `T-62M` | one row per country/model |
+| `daily_loss` | metric | `tanks` | one row per country/date/metric |
 
 The `EquipmentType` enum lists categories, so equipment endpoints filter on
 `"Tanks"`; the systems endpoints filter on model names like `"T-62M"`.
 
 `system.origin` (country of origin) is not published by Oryx and is stored
 empty.
+
+### The two data sources
+
+| | Oryx | Google Sheet |
+| --- | --- | --- |
+| Package | `oryx-wat-scraper` | `gsheets-wat-scraper` |
+| Shape | running snapshot, no per-loss date | daily time series |
+| Covers | every documented loss, with evidence links | daily totals per category |
+| Feeds | `equipment`, `all_equipment`, `system`, `all_system` | `daily_loss` |
+| History | accumulates going forward only | back to 2022-02-24 |
+
+`daily_loss` is stored long-format — `(country, date, metric, value)` — because
+the sheet has ~50 columns and grows, and a keyed series is what charting wants.
+Its metric vocabulary is deliberately kept separate from `EquipmentType`: several
+sheet columns are roll-ups (`armor`) or ambiguous against Oryx's categories
+(`antiair` spans both anti-aircraft guns and SAM systems), so mapping one onto
+the other would invent precision the source does not have.
+
+Metrics that belong to no single side — `ratio_ru_ua` and the UNHCR refugee
+figures — are stored under country `all`.
 
 ### Running the server locally (without Docker)
 
@@ -201,7 +236,8 @@ war-assets-tracker/
 │   ├── models.py            # SQLAlchemy models
 │   ├── schemas.py           # Pydantic schemas
 │   ├── enums.py             # Enumerations
-│   ├── scraper.py           # Oryx scraper service
+│   ├── scraper.py           # Oryx scraper adapter
+│   ├── gsheets.py           # Google Sheets scraper adapter
 │   ├── routers/             # API routes
 │   │   ├── equipments.py
 │   │   ├── systems.py
