@@ -13,6 +13,36 @@ automated scraping from Oryx and from a maintained daily-losses spreadsheet.
 - RESTful API endpoints matching the NestJS version
 - Docker Compose setup for easy development
 
+## The WAT suite
+
+```
+oryx-wat-scraper ─┐                    ┌─ uruwat  (PyPI, Python client)
+                  ├─→  wat  (this API) ┤
+gsheets-wat-scraper ┘                  └─ watts   (npm, TypeScript client)
+                                                        │
+                                                  wat-dashboard
+```
+
+| Repo | Role |
+| --- | --- |
+| [oryx-wat-scraper](https://github.com/WAT-Suite/oryx-wat-scraper) | Scrapes Oryx: per-loss detail with evidence links |
+| [gsheets-scraper](https://github.com/WAT-Suite/gsheets-scraper) | Scrapes the maintained sheet: daily series since 2022-02-24 |
+| **wat** | Stores both, serves the REST API |
+| [uruwat](https://github.com/WAT-Suite/uruwat) | Python client |
+| [watts](https://github.com/WAT-Suite/watts) | TypeScript client |
+| [wat-dashboard](https://github.com/WAT-Suite/wat-dashboard) | React dashboard, built on `watts` |
+
+### Release order
+
+The packages depend on each other, so a release pass has to go bottom-up —
+each step must be on its registry before the next can install:
+
+1. `oryx-wat-scraper` and `gsheets-wat-scraper` → PyPI
+2. `wat` (depends on both)
+3. `watts` → npm, and `uruwat` → PyPI (independent of each other)
+4. `wat-dashboard` (depends on `watts`; run `npm install` and commit the
+   refreshed lockfile once `watts` is published)
+
 ## Setup
 
 ### Prerequisites
